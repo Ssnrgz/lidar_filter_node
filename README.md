@@ -41,7 +41,7 @@ Eğer simülasyon veya test esnasında parametreleri anlık olarak değiştirmek
 ```
 ros2 param set /lidar_filter_node voxel_leaf_size 0.10
 ```
-------------------------------------------------------------------------------------------
+--------------------------------------------------------------------------------------------
 
 # lidar_filter_node
 
