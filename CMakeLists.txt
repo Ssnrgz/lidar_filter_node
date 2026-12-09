@@ -10,7 +10,7 @@ find_package(ament_cmake REQUIRED)
 find_package(rclcpp REQUIRED)
 find_package(sensor_msgs REQUIRED)
 find_package(pcl_conversions REQUIRED)
-find_package(PCL REQUIRED COMPONENT filters)
+find_package(PCL REQUIRED COMPONENTS common filters)
 
 # PCL için kritik eklemeler
 include_directories(${PCL_INCLUDE_DIRS})
