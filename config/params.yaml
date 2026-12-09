@@ -1,6 +1,41 @@
 lidar_filter_node:
   ros__parameters:
-    voxel_leaf_size: 0.05
-    sor_mean_k: 50
-    sor_stddev_mul_thresh: 1.0
+    # --- Topic ve QoS Ayarları (başlangıçta okunur) ---
+    input_topic: "/velodyne_points"
+    output_topic: "/velodyne_points_filtered"
+    use_sensor_data_qos: true
 
+    # --- 1. Eğim Telafisi (Montaj açısı düzeltmesi) ---
+    enable_tilt_compensation: false
+    restore_sensor_frame: true       # Filtre sonrası noktaları tekrar sensör eksenine döndür (TF uyumu)
+    lidar_roll_deg: 0.0              # Sensör roll açısı (derece, +X ekseni etrafında)
+    lidar_pitch_deg: 0.0             # Sensör pitch açısı (derece, +Y ekseni etrafında, öne eğim +)
+
+    # --- 2. Yükseklik / Zemin & Tavan Filtresi (PassThrough Z) ---
+    enable_height_filter: true
+    lidar_height: 0.80               # LiDAR'ın yerden yüksekliği (metre)
+    ground_clearance: 0.15           # Zemin olarak kesilecek alt yükseklik payı (metre)
+    max_height: 2.20                 # Yerden itibaren tutulacak maksimum yükseklik (metre)
+
+    # --- 3. Radyal Menzil Filtresi ---
+    enable_range_filter: true
+    min_range: 0.40                  # Minimum mesafe (metre)
+    max_range: 30.0                  # Maksimum mesafe (metre)
+
+    # --- 4. Robot Gövdesi (Ego-Vehicle) Kesme Kutusu (CropBox) ---
+    enable_ego_box_filter: false
+    ego_min_x: -0.50
+    ego_max_x: 0.50
+    ego_min_y: -0.40
+    ego_max_y: 0.40
+    ego_min_z: -0.80
+    ego_max_z: 0.30
+
+    # --- 5. Voxel Grid Seyreltme ---
+    enable_voxel_filter: true
+    voxel_leaf_size: 0.05            # Küp kenar uzunluğu (metre)
+
+    # --- 6. Statistical Outlier Removal (Gürültü Temizleme) ---
+    enable_sor_filter: true
+    sor_mean_k: 50                   # Analiz edilecek komşu nokta sayısı
+    sor_stddev_mul_thresh: 1.0       # Standart sapma çarpan eşiği
