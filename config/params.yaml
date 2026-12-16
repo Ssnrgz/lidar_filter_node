@@ -4,6 +4,7 @@ lidar_filter_node:
     input_topic: "/velodyne_points"
     output_topic: "/velodyne_points_filtered"
     use_sensor_data_qos: true
+    leveled_frame_id: "lidar_leveled"  # restore_sensor_frame: false iken çıkış frame'i
 
     # --- 1. Eğim Telafisi (Montaj açısı düzeltmesi) ---
     enable_tilt_compensation: false

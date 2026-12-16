@@ -24,6 +24,7 @@ Her aşama `config/params.yaml` veya runtime `ros2 param set` üzerinden açıl�
 | **Topic / QoS** | `input_topic` | `"/velodyne_points"` | Giriş `PointCloud2` topic adı (başlangıçta okunur) |
 | | `output_topic` | `"/velodyne_points_filtered"` | Çıkış `PointCloud2` topic adı (başlangıçta okunur) |
 | | `use_sensor_data_qos` | `true` | `true` ise `SensorDataQoS` (Best-Effort), `false` ise `QoS(10)` |
+| | `leveled_frame_id` | `"lidar_leveled"` | `restore_sensor_frame: false` iken çıkış frame'i; sensör frame'ine statik TF yayınlanır (başlangıçta okunur) |
 | **Eğim Telafisi** | `enable_tilt_compensation` | `false` | Roll/Pitch hizalamasını açar/kapatır |
 | | `restore_sensor_frame` | `true` | Filtre sonrası noktaları sensör eksenine geri döndürür (TF uyumu) |
 | | `lidar_roll_deg` / `lidar_pitch_deg` | `0.0` / `0.0` | Sensör montaj açısı (derece, ROS REP-103) |
@@ -86,6 +87,7 @@ Each stage can be toggled on/off via `config/params.yaml` or at runtime with `ro
 | **Topic / QoS** | `input_topic` | `"/velodyne_points"` | Input `PointCloud2` topic name (startup only) |
 | | `output_topic` | `"/velodyne_points_filtered"` | Output `PointCloud2` topic name (startup only) |
 | | `use_sensor_data_qos` | `true` | Uses `SensorDataQoS` (Best-Effort) if `true`, otherwise `QoS(10)` |
+| | `leveled_frame_id` | `"lidar_leveled"` | Output frame when `restore_sensor_frame: false`; a static TF to the sensor frame is published (startup only) |
 | **Tilt Compensation** | `enable_tilt_compensation` | `false` | Enables/disables roll/pitch leveling |
 | | `restore_sensor_frame` | `true` | Rotates filtered points back to the sensor frame (TF compatibility) |
 | | `lidar_roll_deg` / `lidar_pitch_deg` | `0.0` / `0.0` | Sensor mounting angles in degrees (ROS REP-103) |

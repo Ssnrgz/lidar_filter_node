@@ -3,6 +3,7 @@
 #include <cmath>
 #include <memory>
 #include <mutex>
+#include <stdexcept>
 #include <string>
 #include <vector>
 
@@ -10,7 +11,10 @@
 
 #include "rcl_interfaces/msg/set_parameters_result.hpp"
 #include "rclcpp/rclcpp.hpp"
+#include "geometry_msgs/msg/transform_stamped.hpp"
 #include "sensor_msgs/msg/point_cloud2.hpp"
+#include "std_msgs/msg/header.hpp"
+#include "tf2_ros/static_transform_broadcaster.h"
 
 #include <pcl/common/transforms.h>
 #include <pcl/filters/crop_box.h>
@@ -71,6 +75,7 @@ public:
   LidarFilterNode() : Node("lidar_filter_node")
   {
     declare_and_load_parameters();
+    tf_broadcaster_ = std::make_unique<tf2_ros::StaticTransformBroadcaster>(this);
 
     // Runtime parametre değişikliklerini doğrulayarak kabul eden callback
     param_callback_handle_ = this->add_on_set_parameters_callback(
@@ -102,6 +107,11 @@ private:
     this->declare_parameter<std::string>("input_topic", "/velodyne_points");
     this->declare_parameter<std::string>("output_topic", "/velodyne_points_filtered");
     this->declare_parameter<bool>("use_sensor_data_qos", true);
+    leveled_frame_id_ =
+      this->declare_parameter<std::string>("leveled_frame_id", "lidar_leveled");
+    if (leveled_frame_id_.empty()) {
+      throw std::invalid_argument("leveled_frame_id boş olamaz.");
+    }
 
     // Eğim telafisi
     params_.enable_tilt_compensation =
@@ -157,10 +167,8 @@ private:
 
     std::string error_reason;
     if (!validate_params(params_, error_reason)) {
-      RCLCPP_WARN(
-        this->get_logger(),
-        "Başlangıç parametre uyarısı: %s. Lütfen params.yaml dosyasını kontrol edin.",
-        error_reason.c_str());
+      // Geçersiz değerlerle çalışmak yerine açık bir hatayla dur
+      throw std::invalid_argument("Geçersiz başlangıç parametresi: " + error_reason);
     }
   }
 
@@ -254,7 +262,9 @@ private:
         candidate.sor_mean_k = static_cast<int>(param.as_int());
       } else if (name == "sor_stddev_mul_thresh") {
         candidate.sor_stddev_mul_thresh = param.as_double();
-      } else if (name == "input_topic" || name == "output_topic" || name == "use_sensor_data_qos") {
+      } else if (name == "input_topic" || name == "output_topic" ||
+        name == "use_sensor_data_qos" || name == "leveled_frame_id")
+      {
         result.successful = false;
         result.reason = name + " yalnızca düğüm başlatılırken ayarlanabilir.";
         return result;
@@ -401,7 +411,13 @@ private:
       cloud = restored;
     }
 
-    publish_cloud(cloud, msg->header);
+    // Geri döndürülmeyen bulut sensör ekseninde değildir: kendi frame'i ve TF'i ile yayınla
+    std_msgs::msg::Header out_header = msg->header;
+    if (apply_tilt && !p.restore_sensor_frame) {
+      out_header.frame_id = leveled_frame_id_;
+      broadcast_leveled_frame(msg->header, level_transform);
+    }
+    publish_cloud(cloud, out_header);
 
     const auto t_end = std::chrono::steady_clock::now();
     const double elapsed_ms =
@@ -423,6 +439,30 @@ private:
     publisher_->publish(output_msg);
   }
 
+  void broadcast_leveled_frame(
+    const std_msgs::msg::Header & header, const Eigen::Affine3f & level_transform)
+  {
+    const Eigen::Quaternionf q(level_transform.rotation().transpose());
+    if (header.frame_id == last_parent_frame_ && q.isApprox(last_level_rotation_)) {
+      return;  // Statik TF yalnızca değiştiğinde yayınlanır
+    }
+    geometry_msgs::msg::TransformStamped tf;
+    tf.header = header;
+    tf.child_frame_id = leveled_frame_id_;
+    tf.transform.rotation.x = q.x();
+    tf.transform.rotation.y = q.y();
+    tf.transform.rotation.z = q.z();
+    tf.transform.rotation.w = q.w();
+    tf_broadcaster_->sendTransform(tf);
+    last_parent_frame_ = header.frame_id;
+    last_level_rotation_ = q;
+  }
+
+  std::unique_ptr<tf2_ros::StaticTransformBroadcaster> tf_broadcaster_;
+  std::string leveled_frame_id_;
+  std::string last_parent_frame_;
+  Eigen::Quaternionf last_level_rotation_{Eigen::Quaternionf::Identity()};
+
   std::mutex params_mutex_;
   FilterParams params_;
   OnSetParametersCallbackHandle::SharedPtr param_callback_handle_;
@@ -434,7 +474,13 @@ private:
 int main(int argc, char * argv[])
 {
   rclcpp::init(argc, argv);
-  rclcpp::spin(std::make_shared<LidarFilterNode>());
+  int exit_code = 0;
+  try {
+    rclcpp::spin(std::make_shared<LidarFilterNode>());
+  } catch (const std::exception & e) {
+    RCLCPP_FATAL(rclcpp::get_logger("lidar_filter_node"), "%s", e.what());
+    exit_code = 1;
+  }
   rclcpp::shutdown();
-  return 0;
+  return exit_code;
 }
