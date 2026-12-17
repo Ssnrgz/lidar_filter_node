@@ -1,4 +1,8 @@
 # lidar_filter_node
+
+[![CI](https://github.com/Ssnrgz/lidar_filter_node/actions/workflows/ci.yml/badge.svg)](https://github.com/Ssnrgz/lidar_filter_node/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
+
 ROS 2 Humble tabanlı, PCL (Point Cloud Library) kullanarak ham LiDAR verilerini (`sensor_msgs/msg/PointCloud2`) işleyen modüler, doğrulanabilir ve dinamik parametreli bir filtreleme düğümü.
 
 ## İşlem Hattı (Pipeline) Sırası
@@ -16,6 +20,22 @@ Her aşama `config/params.yaml` veya runtime `ros2 param set` üzerinden açıl�
 * **Dinamik Parametre Doğrulama:** `on_set_parameters_callback` ile geçersiz değerler (ör. negatif `voxel_leaf_size`, `max_height <= ground_clearance`) çalışma anında reddedilir.
 * **Yapılandırılabilir Topic & QoS:** `input_topic`, `output_topic` ve `use_sensor_data_qos` (`SensorDataQoS` / Best-Effort) parametreleri YAML üzerinden ayarlanır.
 * **Performans Loglaması:** Her 2 saniyede bir ham/filtrelenmiş nokta sayısı ve işlem süresi (ms) raporlanır.
+* **Hatalı yapılandırmayla açılmaz:** Başlangıç parametreleri tutarsızsa düğüm nedenini yazarak çıkış kodu 1 ile kapanır (yanlış ayarla filtrelemek yerine).
+
+## Tasarım ve Testler
+Filtre zinciri ROS'tan bağımsız bir kütüphanede (`include/lidar_filter_node/filter_pipeline.hpp`); düğüm yalnızca mesaj dönüşümü ve parametre yönetimi yapar. Böylece her aşama ROS grafiği çalıştırmadan gtest ile sentetik bulutlar üzerinde test edilir (`test/test_filter_pipeline.cpp`):
+
+* Parametre doğrulaması (NaN, sınır ve tutarlılık hataları)
+* `is_dense = true` bildirilen bulutlarda bile NaN/Inf temizliği (PCL'in `removeNaNFromPointCloud` fonksiyonu bu durumda kontrolü atlar)
+* Menzil, robot gövdesi, yükseklik, Voxel Grid ve SOR aşamaları
+* Eğim telafisi: öne eğik monte edilmiş sensörde eğik zeminin tamamen kesildiği, engelin korunduğu ve `restore_sensor_frame` ile sensör eksenine doğru dönüldüğü
+
+```bash
+colcon build --packages-select lidar_filter_node
+colcon test --packages-select lidar_filter_node && colcon test-result --verbose
+```
+
+Her PR'da GitHub Actions, `ros:humble` konteynerinde `-Werror` ile derleyip testleri çalıştırır.
 
 ## Parametre Açıklamaları (`config/params.yaml`)
 
@@ -78,6 +98,10 @@ Each stage can be toggled on/off via `config/params.yaml` or at runtime with `ro
 * **Runtime Parameter Validation:** `on_set_parameters_callback` rejects invalid values (e.g., non-positive `voxel_leaf_size`, `max_height <= ground_clearance`) cleanly at runtime.
 * **Configurable Topics & QoS:** `input_topic`, `output_topic`, and `use_sensor_data_qos` (`SensorDataQoS` / Best-Effort) are configured via YAML.
 * **Performance Diagnostics:** Throttled logging every 2 seconds reports raw/filtered point counts and processing latency (ms).
+* **Fails fast:** inconsistent startup parameters stop the node with a clear message and exit code 1 instead of filtering with a bad configuration.
+
+## Design & Tests
+The pipeline is a ROS-independent library (`include/lidar_filter_node/filter_pipeline.hpp`); the node only converts messages and manages parameters. Every stage is unit-tested with gtest on synthetic clouds, without a ROS graph: parameter validation, NaN/Inf removal even when a cloud claims `is_dense = true` (where PCL's `removeNaNFromPointCloud` skips the check), range, ego box, height, voxel grid, SOR, and tilt compensation (a tilted floor is fully removed, an obstacle is kept, and `restore_sensor_frame` maps it back to the sensor frame). CI builds with `-Werror` and runs the tests in a `ros:humble` container on every PR.
 
 ## Parameter Descriptions (`config/params.yaml`)
 
