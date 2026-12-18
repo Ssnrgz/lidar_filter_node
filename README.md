@@ -1,7 +1,6 @@
 # lidar_filter_node
 
 [![CI](https://github.com/Ssnrgz/lidar_filter_node/actions/workflows/ci.yml/badge.svg)](https://github.com/Ssnrgz/lidar_filter_node/actions/workflows/ci.yml)
-[![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 
 ROS 2 Humble tabanlı, PCL (Point Cloud Library) kullanarak ham LiDAR verilerini (`sensor_msgs/msg/PointCloud2`) işleyen modüler, doğrulanabilir ve dinamik parametreli bir filtreleme düğümü.
 
