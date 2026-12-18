@@ -9,7 +9,7 @@
     voxel-grid downsampling and statistical outlier removal, with validated runtime parameters.
   </description>
   <maintainer email="svvlnrgz@gmail.com">Ssnrgz</maintainer>
-  <license>MIT</license>
+  <license>Proprietary</license>
 
   <buildtool_depend>ament_cmake</buildtool_depend>
 
